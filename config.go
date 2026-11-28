@@ -45,6 +45,17 @@ type Config struct {
 	AutoSleep bool   `json:"autoSleep"` // after a remote session: sleep / shut down when nothing happens
 	SleepMin  int    `json:"sleepMin"`
 	SleepAct  string `json:"sleepAct"` // "sleep" | "shutdown"
+
+	// dictation into Claude Desktop from Home Assistant (button "Diktování": 1st press = microphone, 2nd = confirm)
+	Dictate     bool `json:"dictate"`     // off by default
+	DictateSend bool `json:"dictateSend"` // after confirming also send the message (Enter)
+	// global shortcuts (e.g. for the gesture button of a Logitech MX Master in Logi Options+); "" = none
+	DictKey       string `json:"dictKey"`       // start / confirm (+ send, if DictateSend)
+	DictInsertKey string `json:"dictInsertKey"` // confirm without sending
+	DictCancelKey string `json:"dictCancelKey"` // cancel
+
+	// a key that puts the PC to sleep (e.g. the calculator key of the keyboard); "" = off
+	SleepKey string `json:"sleepKey,omitempty"`
 }
 
 // State is written by the service (SYSTEM) – what is pending around the automatic sign-in.
@@ -75,7 +86,8 @@ func dataDir() string {
 }
 
 func defaultConfig() *Config {
-	return &Config{Port: 1883, AutoSleep: true, SleepMin: 30, SleepAct: "sleep", LockAfter: true}
+	return &Config{Port: 1883, AutoSleep: true, SleepMin: 30, SleepAct: "sleep", LockAfter: true, DictateSend: true,
+		DictKey: "Ctrl+Alt+Shift+D", DictInsertKey: "Ctrl+Alt+Shift+I", DictCancelKey: "Ctrl+Alt+Shift+X"}
 }
 
 func loadConfig() *Config {
@@ -112,6 +124,17 @@ func (c *Config) normalize() {
 	if c.Apps == nil {
 		c.Apps = []App{}
 	}
+	c.DictKey, c.DictInsertKey, c.DictCancelKey = strings.TrimSpace(c.DictKey), strings.TrimSpace(c.DictInsertKey), strings.TrimSpace(c.DictCancelKey)
+	c.SleepKey = strings.TrimSpace(c.SleepKey)
+}
+
+// hotkeys: the shortcuts the agent registers – index 0–2 dictation (empty when dictation is off), 3 sleep.
+func (c *Config) hotkeys() []string {
+	k := []string{"", "", "", c.SleepKey}
+	if c.Dictate {
+		k[0], k[1], k[2] = c.DictKey, c.DictInsertKey, c.DictCancelKey
+	}
+	return k
 }
 
 func saveConfig(c *Config) error {
@@ -242,7 +265,7 @@ func logPath(agent bool) string {
 func logf(format string, a ...any) {
 	logMu.Lock()
 	defer logMu.Unlock()
-	p := logPath(runMode == "agent")
+	p := logPath(runMode == "agent" || runMode == "sleep")
 	_ = os.MkdirAll(filepath.Dir(p), 0o755)
 	if st, err := os.Stat(p); err == nil && st.Size() > 1<<20 {
 		_ = os.Rename(p, p+".old")

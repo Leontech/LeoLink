@@ -22,6 +22,16 @@ Okno nastavení je česky i anglicky a má vestavěný návod.
 | **Senzory** | Zapnuto (přepne se hned, když PC usne nebo se vypne), přihlášený uživatel, spuštěno, CPU, RAM, volné místo na discích, Leonzilla (běží / pracuje), Dropbox (běží / pozastaven), nečinnost, režim Leonzilla, odpočet automatického uspání |
 | **Oznámení** | *Zpráva na obrazovku* – text z automatizace vyskočí na PC |
 
+## Klávesy: diktování do Claude Desktop, klávesa pro uspání
+
+Záložka **Klávesy** (ve výchozím stavu vypnuto):
+
+- **Diktování do Claude Desktop (experimentální)** – Claude Desktop ve Windows nemá zkratku pro diktování. LeoLink stiskne jeho tlačítka mikrofonu, ✓ a Odeslat za tebe (Windows UI Automation – myš se nehýbe, do dat aplikace nesahá):
+  - globální zkratky, výchozí `Ctrl+Alt+Shift+D` zapnout / potvrdit (a odeslat), `Ctrl+Alt+Shift+I` potvrdit bez odeslání, `Ctrl+Alt+Shift+X` zrušit – třeba pro tlačítko gest myši Logitech MX Master v Logi Options+ (klik / nahoru / dolů),
+  - v Home Assistantu tlačítka *Diktování do Clauda*, *Diktování vložit bez odeslání*, *Diktování zrušit* a senzor *Diktování aktivní* – diktovat jde i Zigbee tlačítkem.
+  - *Experimentální:* tlačítka se hledají podle názvů, takže aktualizace Claude Desktop to může rozbít, dokud se LeoLink neupraví. Zatím vyzkoušeno jen na jedné až dvou instalacích – použití je na tvém zvážení.
+- **Klávesa pro uspání** – třeba klávesa kalkulačky na multimediální klávesnici uspí PC. Když klávesu zachytává software klávesnice (např. Logitech SetPoint), nastav v něm spuštění `LeoLink.exe --sleep`.
+
 ## Režim Leonzilla
 
 1. Skript v HA (LeoLink ho vygeneruje) nechá na brokeru žádost. Je *retained*, takže počká, než PC naběhne. Zároveň pošle Wake-on-LAN.

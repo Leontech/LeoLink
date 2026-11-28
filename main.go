@@ -5,6 +5,7 @@
 //	LeoLink.exe            settings window (asks for administrator rights)
 //	LeoLink.exe --service  scheduled task at system startup, as SYSTEM (service.go)
 //	LeoLink.exe --agent    scheduled task at the user's sign-in, without administrator rights (agent.go)
+//	LeoLink.exe --sleep    puts the PC to sleep right away (for a keyboard key, e.g. the calculator key in Logitech SetPoint)
 //
 // © Leoš Vilím · leotech.cz, MIT License
 package main
@@ -14,7 +15,7 @@ import (
 	"strings"
 )
 
-const appVersion = "0.1.1"
+const appVersion = "0.1.2"
 
 const appTitle = "LeoLink"
 
@@ -27,6 +28,8 @@ func main() {
 			runMode = "service"
 		case "--agent":
 			runMode = "agent"
+		case "--sleep":
+			runMode = "sleep"
 		}
 	}
 	switch runMode {
@@ -40,6 +43,8 @@ func main() {
 			return
 		}
 		runAgent()
+	case "sleep":
+		runSleep()
 	default:
 		runGUI()
 	}

@@ -66,6 +66,7 @@ const (
 	idMonitor = 102
 	idLock    = 103
 	idHide    = 104
+	idQuit    = 105
 )
 
 type notifyIconData struct {
@@ -218,6 +219,7 @@ func (t *tray) menu() {
 	add(mfString, idLock, T("Zamknout"))
 	add(mfSeparator, 0, "")
 	add(mfString, idHide, T("Skrýt ikonu (do příštího přihlášení)"))
+	add(mfString, idQuit, T("Ukončit LeoLink (do příštího přihlášení)"))
 	procSetMenuDefaultItem.Call(m, idOpen, 0)
 	var pt struct{ X, Y int32 }
 	procGetCursorPos.Call(uintptr(unsafe.Pointer(&pt)))
@@ -238,6 +240,9 @@ func (t *tray) menu() {
 	case idHide:
 		logf("ikona u hodin skrytá (do příštího přihlášení)")
 		procDestroyWindow.Call(t.hwnd)
+	case idQuit:
+		procDestroyWindow.Call(t.hwnd) // removes the icon (wmDestroy → NIM_DELETE)
+		go t.a.quit()
 	}
 }
 

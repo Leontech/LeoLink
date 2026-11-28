@@ -367,6 +367,54 @@ function renderApps() {
   });
 }
 
+function renderDict() {
+  const el = $('[data-pane="dict"]');
+  el.innerHTML = `
+  <div class="card">
+    <h2>Diktování do Clauda</h2>
+    <p class="lead">Claude Desktop ve Windows nemá zkratku pro diktování. LeoLink umí jeho tlačítka (mikrofon, ✓, ✕) stisknout za tebe – klávesovou zkratkou (třeba z tlačítka myši) nebo z Home Assistantu (třeba Zigbee tlačítkem). Do dat Clauda LeoLink nesahá.</p>
+    <label class="chk"><input type="checkbox" data-k="dictate"><span>Zapnout diktování do Clauda<small>Zapne klávesové zkratky níže a přidá do Home Assistantu tlačítka „Diktování do Clauda“, „Diktování vložit bez odeslání“, „Diktování zrušit“ a senzor „Diktování aktivní“.</small></span></label>
+    <label class="chk"><input type="checkbox" data-k="dictateSend"><span>Po potvrzení zprávu hned odeslat<small>Jinak text zůstane v poli zprávy. Vložit bez odeslání jde vždycky zvlášť (zkratka / tlačítko níže).</small></span></label>
+    <div class="btns"><button class="ghost" id="dtest">Vyzkoušet (zapnout / potvrdit)</button><button class="plain" id="ddump">Vypsat tlačítka Clauda do záznamu</button></div>
+  </div>
+  <div class="card">
+    <h2>Klávesové zkratky</h2>
+    <p class="lead">Platí v celých Windows. Formát např. <code>Ctrl+Alt+Shift+D</code> (Ctrl, Alt, Shift, Win + písmeno, číslice nebo F1–F24). Prázdné pole = bez zkratky.</p>
+    <div class="form">
+      <label class="k" for="f-dk">Zapnout / potvrdit</label><input type="text" id="f-dk" data-k="dictKey" style="max-width:220px">
+      <label class="k" for="f-dik">Vložit bez odeslání</label><input type="text" id="f-dik" data-k="dictInsertKey" style="max-width:220px">
+      <label class="k" for="f-dck">Zrušit</label><input type="text" id="f-dck" data-k="dictCancelKey" style="max-width:220px">
+    </div>
+  </div>
+  <div class="card">
+    <h2>Logitech MX Master – tlačítko gest</h2>
+    <ol class="steps">
+      <li>Logi Options+ → myš → <b>Gestures button</b> (tlačítko pod palcem) → <b>Gestures</b> → vlastní (Custom).</li>
+      <li><b>Klik</b>: klávesová zkratka <code>${esc(cfg.dictKey || "Ctrl+Alt+Shift+D")}</code> – 1. klik zapne diktování, 2. potvrdí${cfg.dictateSend ? " " + "a odešle" : ""}.</li>
+      <li><b>Nahoru</b>: <code>${esc(cfg.dictInsertKey || "Ctrl+Alt+Shift+I")}</code> – vložit text bez odeslání (doplníš ho).</li>
+      <li><b>Dolů</b>: <code>${esc(cfg.dictCancelKey || "Ctrl+Alt+Shift+X")}</code> – zrušit.</li>
+      <li><b>Doleva / doprava</b> můžou dál přepínat plochy: zkratky <code>Win+Ctrl+←</code> / <code>Win+Ctrl+→</code>.</li>
+    </ol>
+  </div>
+  <div class="card">
+    <h2>Klávesa pro uspání PC</h2>
+    <p class="lead">Když klávesu zachytává software klávesnice (např. <b>Logitech SetPoint</b> – kalkulačka u K800), nastav v něm u klávesy <i>Spustit program</i>: <code>C:\\Program Files\\LeoLink\\LeoLink.exe</code> s parametrem <code>--sleep</code>. LeoLink nahlásí do Home Assistantu vypnutí a PC hned uspí.</p>
+    <p class="lead">Bez softwaru klávesnice ji může zachytávat přímo LeoLink: klávesa kalkulačky = <code>Kalkulačka</code>. Prázdné pole = vypnuto.</p>
+    <div class="form">
+      <label class="k" for="f-sk">Klávesa</label>
+      <div class="inline"><input type="text" id="f-sk" data-k="sleepKey" style="max-width:220px" placeholder="např. Kalkulačka"><button class="plain" id="skcalc">Použít Kalkulačku</button></div>
+    </div>
+  </div>`;
+  bind(el);
+  el.querySelectorAll("[data-k]").forEach(i => {
+    const v = cfg[i.dataset.k];
+    if (i.type === "checkbox") i.checked = !!v; else i.value = v ?? "";
+  });
+  $("#skcalc", el).onclick = () => { cfg.sleepKey = "Kalkulačka"; $("#f-sk", el).value = cfg.sleepKey; markDirty(); };
+  $("#dtest", el).onclick = e => busy(e.target, async () => { await api("/api/cmd", { cmd: "dictate" }); toast("Odesláno – podívej se do okna Claude."); });
+  $("#ddump", el).onclick = e => busy(e.target, async () => { await api("/api/cmd", { cmd: "dictate_dump" }); toast("Hotovo – seznam je v záložce Záznam (agent)."); });
+}
+
 async function renderLog() {
   const el = $('[data-pane="log"]');
   if (!$(".logs", el)) {
@@ -596,6 +644,7 @@ function render() {
   renderOverview();
   renderHA();
   renderLZ();
+  renderDict();
   if (current === "log") renderLog();
   renderHelp();
   markDirty();

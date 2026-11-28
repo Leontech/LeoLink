@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.2 – 2026-11-28
+
+- **Dictation into Claude Desktop – experimental** (new *Keys* tab, off by default). Claude Desktop for Windows has no keyboard shortcut for dictation; LeoLink presses its microphone / ✓ / ✕ / Send buttons through Windows UI Automation (no mouse movement, the app's data is not touched).
+  - Useful for anybody who dictates into Claude Desktop on Windows and does not want to click: any programmable mouse button, macro key, Stream Deck or foot pedal that can send a shortcut – e.g. the gesture button of a Logitech MX Master in Logi Options+.
+  - Global keyboard shortcuts (default Ctrl+Alt+Shift+D start / confirm and send, Ctrl+Alt+Shift+I insert without sending, Ctrl+Alt+Shift+X cancel).
+  - Home Assistant: buttons *Dictation into Claude*, *Dictation – insert without sending*, *Dictation – cancel* and the *Dictation active* sensor (only while dictation is enabled), commands `dictate`, `dictate_start`, `dictate_confirm`, `dictate_insert`, `dictate_cancel`, `dictate_dump` on `leolink/<pc>/cmd` – so a Zigbee button or an automation can dictate too.
+  - **Please note:** it depends on the look of the Claude Desktop app (the buttons are found by their names) and may stop working after a Claude Desktop update until LeoLink is adjusted. So far it has been tried on only one or two installations (Czech and English Windows) – use it at your own discretion. When a button is not found, *Write Claude's buttons to the log* lists them in the agent log – please attach it to a bug report.
+- The menu of the icon next to the clock has **Quit LeoLink (until the next sign-in)**.
+- **`LeoLink.exe --sleep`** puts the PC to sleep right away (reports it off to Home Assistant first) – for a key in the keyboard software, e.g. the calculator key in Logitech SetPoint.
+- **Key that puts the PC to sleep** (Keys tab, formerly Dictation), e.g. the calculator key of a multimedia keyboard (`Calculator`), when no keyboard software catches it.
+
 ## 0.1.1 – 2026-10-29
 
 - **Setup wizard** on the first start (and later from Overview → *Setup wizard*): Home Assistant / MQTT with a connection test, Windows account and password, programs, automatic sleep, install, the script and the card for Home Assistant.

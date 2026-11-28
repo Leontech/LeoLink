@@ -141,3 +141,31 @@ func isElevated() bool { return true }
 func singleInstance(string) bool { return true }
 
 func osLangCzech() bool { return envLangCzech() }
+
+// Dictate: the fake keeps "listening" in a file so the toggle logic can be tested.
+func (fakeSys) Dictate(action string, send bool) (bool, error) {
+	l := fakeRead("dictating", "") == "1"
+	if action == "toggle" {
+		action = "start"
+		if l {
+			action = "confirm"
+		}
+	}
+	switch action {
+	case "start":
+		fakeWrite("dictating", "1")
+		return true, fakeAction("dictate start")
+	case "confirm":
+		fakeWrite("dictating", "")
+		return false, fakeAction("dictate confirm send=%t", send)
+	case "cancel":
+		fakeWrite("dictating", "")
+		return false, fakeAction("dictate cancel")
+	}
+	return l, nil
+}
+
+func (fakeSys) Hotkeys(keys []string, fn func(i int)) (func(), error) {
+	_ = fakeAction("hotkeys %s", strings.Join(keys, ", "))
+	return func() {}, nil
+}

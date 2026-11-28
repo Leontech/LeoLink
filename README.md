@@ -22,6 +22,16 @@ The settings window is in English and Czech, with a built-in guide.
 | **Sensors** | On (online / offline – switches at once when the PC sleeps or shuts down), signed-in user, boot time, CPU, RAM, free space per disk, Leonzilla (running / working), Dropbox (running / paused), idle time, Leonzilla mode, automatic sleep countdown |
 | **Notify** | *Message on the screen* – text from an automation pops up on the PC |
 
+## Keys: dictation into Claude Desktop, sleep key
+
+The **Keys** tab (off by default):
+
+- **Dictation into Claude Desktop (experimental)** – Claude Desktop for Windows has no shortcut for dictation. LeoLink presses its microphone, ✓ and Send buttons for you (Windows UI Automation – no mouse movement, the app's data is not touched):
+  - global shortcuts, by default `Ctrl+Alt+Shift+D` start / confirm (and send), `Ctrl+Alt+Shift+I` confirm without sending, `Ctrl+Alt+Shift+X` cancel – e.g. for the gesture button of a Logitech MX Master in Logi Options+ (click / up / down),
+  - in Home Assistant the buttons *Dictation into Claude*, *Dictation – insert without sending*, *Dictation – cancel* and the *Dictation active* sensor – so a Zigbee button can dictate too.
+  - *Experimental:* the buttons are found by their names, so a Claude Desktop update can break it until LeoLink is adjusted. Tried on only one or two installations so far – use it at your own discretion.
+- **Sleep key** – e.g. the calculator key of a multimedia keyboard puts the PC to sleep. If the keyboard software catches the key (e.g. Logitech SetPoint), let it start `LeoLink.exe --sleep` instead.
+
 ## Leonzilla mode
 
 1. A Home Assistant script (LeoLink generates it) leaves a request on the broker – *retained*, so it waits while the PC is still off – and sends Wake-on-LAN.
@@ -73,7 +83,7 @@ Go 1.24, Windows 10/11 (WebView2):
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -s -w" -o LeoLink.exe .
 ```
 
-`LeoLink.exe` has three roles: no argument = settings window, `--service`, `--agent`. On other systems the program builds with stand-ins that only record what would happen – used to test the logic against an MQTT broker.
+`LeoLink.exe` has these roles: no argument = settings window, `--service`, `--agent`, and `--sleep` (puts the PC to sleep at once). On other systems the program builds with stand-ins that only record what would happen – used to test the logic against an MQTT broker.
 
 ## Support
 

@@ -223,6 +223,9 @@ type entity struct {
 	cfg      map[string]any
 }
 
+// off: the feature of the entity is switched off – its discovery config is deleted (it disappears from Home Assistant).
+func (c *Config) off(e entity) bool { return strings.HasPrefix(e.id, "diktovani") && !c.Dictate }
+
 // power-setting options of the selects (seconds; 0 = never)
 var timeoutOptions = []int{0, 5 * 60, 10 * 60, 15 * 60, 30 * 60, 3600, 2 * 3600, 3 * 3600, 5 * 3600}
 
@@ -329,6 +332,12 @@ func (c *Config) entities(disks []Disk, sleepSec, screenSec int) []entity {
 		{"select", "obrazovka_vypnout_po", with(map[string]any{"name": "Vypnout obrazovku po", "command_topic": c.topic("set/screen"), "state_topic": c.topic("sys"),
 			"value_template": "{{ value_json.screenAfter }}", "options": timeoutChoices(screenSec), "icon": "mdi:monitor-shimmer"}, availSvc)},
 		{"notify", "zprava", with(map[string]any{"name": "Zpráva na obrazovku", "command_topic": c.topic("notify"), "icon": "mdi:message-alert"}, availAg)},
+
+		// dictation into Claude Desktop (only when switched on in the settings)
+		{"button", "diktovani", btn("Diktování do Clauda", "dictate", "mdi:microphone-message", false)},
+		{"button", "diktovani_vlozit", btn("Diktování vložit bez odeslání", "dictate_insert", "mdi:microphone-plus", false)},
+		{"button", "diktovani_zrusit", btn("Diktování zrušit", "dictate_cancel", "mdi:microphone-off", false)},
+		{"binary_sensor", "diktovani_aktivni", sesv("Diktování aktivní", "{{ 'ON' if value_json.dictating else 'OFF' }}", "mdi:microphone")},
 	}
 	for _, d := range disks {
 		es = append(es, entity{"sensor", "disk_" + strings.ToLower(d.Name), with(map[string]any{
@@ -354,7 +363,11 @@ func discoveryTopic(c *Config, e entity) string {
 
 func (l *Link) publishDiscovery(disks []Disk, sleepSec, screenSec int) {
 	for _, e := range l.cfg.entities(disks, sleepSec, screenSec) {
-		if err := l.pub(discoveryTopic(l.cfg, e), e.cfg, true); err != nil {
+		var payload any = e.cfg
+		if l.cfg.off(e) {
+			payload = ""
+		}
+		if err := l.pub(discoveryTopic(l.cfg, e), payload, true); err != nil {
 			if !l.isClosed() {
 				logf("discovery %s: %v", e.id, err)
 			}

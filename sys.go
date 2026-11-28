@@ -45,6 +45,12 @@ type sysAPI interface {
 	DropboxState() string // "neběží" | "běží" | "pozastaven"
 	Mute() error          // toggles mute (media key)
 	Notify(text string)   // message on the screen (does not wait)
+
+	// dictation into Claude Desktop (agent): "toggle" | "start" | "confirm" | "cancel" | "status" | "dump";
+	// send = after confirm press Send. listening = Claude listens after the action.
+	Dictate(action string, send bool) (listening bool, err error)
+	// global keyboard shortcuts (agent); fn(index in keys); stop unregisters them
+	Hotkeys(keys []string, fn func(i int)) (stop func(), err error)
 }
 
 var sys sysAPI = newSys()

@@ -32,6 +32,12 @@ type agent struct {
 	lastPub   time.Time
 	lastJSON  string
 	pubMu     sync.Mutex
+
+	dictMu      sync.Mutex // one dictation action at a time (two quick presses of the remote)
+	dictating   bool       // Claude listens (known from the last action / check)
+	dictPolling bool
+	hotStop     func()
+	hotKeys     string
 }
 
 func runAgent() {
@@ -40,6 +46,7 @@ func runAgent() {
 	logf("LeoLink %s – agent startuje (%s)", appVersion, sys.LoggedOnUser())
 	a.checkBoot()
 	a.connect()
+	a.applyHotkeys()
 	go runTray(a)
 	last := time.Now().Round(0)
 	for range time.Tick(5 * time.Second) {
@@ -56,6 +63,7 @@ func runAgent() {
 			old := a.cfg
 			a.cfg, a.cfgStamp = nc, st
 			a.mu.Unlock()
+			a.applyHotkeys()
 			if nc.sameLink(old) {
 				a.link.cfg = nc
 				a.dropboxAt = time.Time{} // states in the new language
@@ -112,6 +120,10 @@ func (a *agent) onWake(_ string, p []byte, retained bool) {
 
 func (a *agent) onCmd(_ string, p []byte, _ bool) {
 	cmd := strings.ToLower(strings.TrimSpace(string(p)))
+	if strings.HasPrefix(cmd, "dictate") {
+		go a.dictate(strings.TrimPrefix(strings.TrimPrefix(cmd, "dictate"), "_"))
+		return
+	}
 	var err error
 	switch cmd {
 	case "lock":
@@ -151,6 +163,142 @@ func (a *agent) onCmd(_ string, p []byte, _ bool) {
 		logf("%s: %v", cmd, err)
 	}
 	time.AfterFunc(2*time.Second, func() { a.publishSession(true) })
+}
+
+// dictate: commands dictate / dictate_start / dictate_confirm / dictate_insert / dictate_cancel / dictate_dump from Home Assistant.
+func (a *agent) dictate(action string) {
+	if action == "" {
+		action = "toggle"
+	}
+	a.mu.Lock()
+	on, send := a.cfg.Dictate, a.cfg.DictateSend
+	a.mu.Unlock()
+	if !on && action != "dump" {
+		logf("diktování: vypnuté v nastavení LeoLinku (záložka Klávesy)")
+		return
+	}
+	if action == "insert" { // confirm, but leave the text in the message box (to add more)
+		action, send = "confirm", false
+	}
+	a.dictMu.Lock()
+	l, err := sys.Dictate(action, send)
+	a.dictMu.Unlock()
+	if err != nil {
+		logf("diktování: %v", err)
+	}
+	a.setDictating(l)
+	if l {
+		a.pollDictation()
+	}
+}
+
+// quit: "Ukončit" in the menu of the icon – the agent ends until the next sign-in (the service keeps running:
+// the PC stays in Home Assistant, only the session things – icon, shortcuts, lock, monitors … – are off).
+func (a *agent) quit() {
+	logf("agent ukončen z ikony u hodin (do příštího přihlášení)")
+	if a.hotStop != nil {
+		a.hotStop()
+	}
+	a.link.close(true) // agent → offline in Home Assistant
+	time.Sleep(300 * time.Millisecond)
+	os.Exit(0)
+}
+
+// applyHotkeys: (re)registers the keyboard shortcuts (dictation, sleep key) when they changed in the settings.
+func (a *agent) applyHotkeys() {
+	a.mu.Lock()
+	keys := a.cfg.hotkeys()
+	a.mu.Unlock()
+	sig := strings.Join(keys, "|")
+	if sig == a.hotKeys && a.hotStop != nil {
+		return
+	}
+	if a.hotStop != nil {
+		a.hotStop()
+		a.hotStop = nil
+	}
+	a.hotKeys = sig
+	if len(nonEmpty(keys)) == 0 {
+		return
+	}
+	stop, err := sys.Hotkeys(keys, func(i int) {
+		switch i {
+		case 0, 1, 2:
+			a.dictate([]string{"toggle", "insert", "cancel"}[i])
+		case 3:
+			a.sleepKey()
+		}
+	})
+	a.hotStop = stop
+	if err != nil {
+		logf("klávesové zkratky: %v", err)
+	} else {
+		logf("klávesové zkratky: %s", strings.Join(nonEmpty(keys), ", "))
+	}
+}
+
+// sleepKey: the sleep key (e.g. the calculator key) – the PC goes to sleep.
+func (a *agent) sleepKey() {
+	logf("klávesa uspání – uspávám PC")
+	a.mu.Lock()
+	a.st.Remote = false
+	_ = saveAgentState(a.st)
+	a.mu.Unlock()
+	_ = a.link.pub(a.cfg.topic("status"), "offline", true)
+	time.Sleep(500 * time.Millisecond)
+	if err := sys.Power("sleep"); err != nil {
+		logf("nepovedlo se: %v", err)
+		_ = a.link.pub(a.cfg.topic("status"), "online", true)
+	}
+}
+
+func nonEmpty(ss []string) []string {
+	out := []string{}
+	for _, s := range ss {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func (a *agent) setDictating(l bool) {
+	a.mu.Lock()
+	changed := a.dictating != l
+	a.dictating = l
+	a.mu.Unlock()
+	if changed {
+		a.publishSession(true)
+	}
+}
+
+// pollDictation: while Claude listens, check every 3 s whether it still does (it can be stopped in Claude by hand).
+func (a *agent) pollDictation() {
+	a.mu.Lock()
+	if a.dictPolling {
+		a.mu.Unlock()
+		return
+	}
+	a.dictPolling = true
+	a.mu.Unlock()
+	go func() {
+		defer func() { a.mu.Lock(); a.dictPolling = false; a.mu.Unlock() }()
+		for i := 0; i < 200; i++ { // max 10 min
+			time.Sleep(3 * time.Second)
+			a.mu.Lock()
+			l := a.dictating
+			a.mu.Unlock()
+			if !l {
+				return
+			}
+			a.dictMu.Lock()
+			l, err := sys.Dictate("status", false)
+			a.dictMu.Unlock()
+			if err == nil {
+				a.setDictating(l)
+			}
+		}
+	}()
 }
 
 func (a *agent) startLeonzilla(why string, lock bool) {
@@ -313,7 +461,7 @@ func (a *agent) publishSession(force bool) {
 	}
 	a.mu.Lock()
 	m := map[string]any{"remote": a.st.Remote, "leonzilla": lz, "dropbox": T(a.dropbox),
-		"idle": sys.IdleSeconds() / 60, "sleepIn": a.sleepIn}
+		"idle": sys.IdleSeconds() / 60, "sleepIn": a.sleepIn, "dictating": a.dictating}
 	if a.sleepIn == "" {
 		m["sleepIn"] = "—"
 	}
@@ -324,5 +472,23 @@ func (a *agent) publishSession(force bool) {
 	}
 	if a.link.pub(a.cfg.topic("session"), b, true) == nil {
 		a.lastJSON, a.lastPub = string(b), time.Now()
+	}
+}
+
+// runSleep: LeoLink.exe --sleep – the PC goes to sleep at once (replaces a one-purpose sleep program started by
+// the keyboard software). Home Assistant gets "offline" first (max 2 s, so a missing broker does not delay it).
+func runSleep() {
+	c := loadConfig()
+	logf("uspávám PC (LeoLink.exe --sleep)")
+	if c.Broker != "" {
+		done := make(chan struct{})
+		go func() { _ = publishOnce(c, c.topic("status"), "offline", true); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
+	}
+	if err := sys.Power("sleep"); err != nil {
+		logf("nepovedlo se: %v", err)
 	}
 }
